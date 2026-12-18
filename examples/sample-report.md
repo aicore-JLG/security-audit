@@ -32,7 +32,7 @@ The app has two critical issues that should be fixed before any real customer da
   });
   if (!invoice) return new Response("Not found", { status: 404 });
   ```
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 
 ### 🔴 Row Level Security disabled on `invoices` and `customers`
 
@@ -41,7 +41,7 @@ The app has two critical issues that should be fixed before any real customer da
 - **Issue:** The browser talks to Supabase directly with the anon key, and neither table has RLS turned on. Anyone can call the Supabase REST API with the public key and run `select * from invoices`, completely bypassing the app's own API.
 - **Impact:** Full read and write access to all invoices and customers for anyone who opens dev tools.
 - **Fix:** Added a migration that enables RLS and adds per-operation policies scoped to `auth.uid() = user_id`. Verified by querying as the `anon` and `authenticated` roles, not the service role.
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 
 ### 🟠 Stored XSS in invoice notes
 
@@ -50,7 +50,7 @@ The app has two critical issues that should be fixed before any real customer da
 - **Issue:** Customer-supplied `notes` are rendered with `dangerouslySetInnerHTML` so line breaks display. A note containing `<img src=x onerror=...>` runs script in the browser of whoever views the invoice, including the account owner.
 - **Impact:** Session theft or actions taken as the victim.
 - **Fix:** Render as plain text with CSS `white-space: pre-wrap` instead of injecting HTML.
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 
 ### 🟠 Stripe webhook doesn't verify signatures
 
@@ -59,7 +59,7 @@ The app has two critical issues that should be fixed before any real customer da
 - **Issue:** The handler parses the JSON body and marks invoices paid on `payment_intent.succeeded` without calling `stripe.webhooks.constructEvent`.
 - **Impact:** Anyone can POST a fake event and mark any invoice as paid.
 - **Fix:** Verify with `stripe.webhooks.constructEvent(rawBody, signature, STRIPE_WEBHOOK_SECRET)` using the raw request body, and store processed event IDs to reject replays.
-- **Status:** Fixed in this session. `STRIPE_WEBHOOK_SECRET` must be added in Vercel's environment variables before deploying.
+- **Status:** Flagged for you to fix. `STRIPE_WEBHOOK_SECRET` must be added in Vercel's environment variables before deploying.
 
 ### 🟡 No rate limiting on login or password reset
 
@@ -76,7 +76,7 @@ The app has two critical issues that should be fixed before any real customer da
 - **Location:** `next.config.ts`
 - **Issue:** No `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options` or frame protection.
 - **Fix:** Added a `headers()` block with HSTS, `nosniff`, `frame-ancestors 'none'` and Referrer-Policy. CSP is added in report-only mode first so it doesn't break third-party scripts.
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 
 ### 🟡 CORS allows any origin with credentials
 
@@ -84,14 +84,25 @@ The app has two critical issues that should be fixed before any real customer da
 - **Location:** `middleware.ts:21`
 - **Issue:** `Access-Control-Allow-Origin` echoes the request's `Origin` header back, together with `Access-Control-Allow-Credentials: true`.
 - **Fix:** Replaced with an explicit allowlist (the production domain and `localhost:3000` in development).
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 
 ### 🔵 Production source maps are publicly served
 
 - **Category:** 15.1 Source maps
 - **Location:** `next.config.ts` (`productionBrowserSourceMaps: true`)
 - **Fix:** Set it to `false`. Upload maps privately to your error tracker if you need readable stack traces.
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
+
+## Launch proofs
+
+This example did not run the live proofs. That is unfinished, not a pass.
+
+1. Logged-out private page: NOT RUN
+2. User B reading User A's invoice id: NOT RUN
+3. Same read with the anon key against the Data API: NOT RUN
+4. Preview env names pasted: NOT VERIFIED
+
+This does not say the app is secure. Anything marked NOT RUN was not tested.
 
 ## Not checked / out of scope
 

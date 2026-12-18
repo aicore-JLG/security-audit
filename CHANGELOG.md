@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Added spec, checkout, and launch modes. The mode follows `spec/DECISIONS.md`, and launch no longer edits the app unless the student names one finding to fix.
+- Added `references/secure-defaults.md`, `spec-kit.md`, `checkout-card.md`, `launch-proof.md`, and `for-students.md`.
+- Extended checklist §8.4 and §10.3–§10.7 for session checks, grants, views, role storage, storage, and realtime.
+- Clerk, Auth.js, and Kinde are named as out of scope.
 - Reworded the command-injection and prompt-injection examples in `references/checklist.md` in plain language, so marketplace security scanners don't flag the checklist's own wording.
 
 ## 1.0.0 (2026-11-20)

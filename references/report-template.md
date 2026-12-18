@@ -26,9 +26,13 @@ Ordered by severity, most urgent first. One entry per finding — don't bundle u
 - **Issue:** {what's wrong, concretely — not just "missing authz" but what request, with what input, produces what bad outcome}
 - **Impact:** {what an attacker actually gets}
 - **Fix:** {specific change — code sketch if it's not obvious, not just "add validation"}
-- **Status:** {Fixed in this session / Flagged for you to fix / Needs your decision — see note}
+- **Status:** {Flagged for you to fix / Needs your decision. "Fixed in this session" only after the user named this finding and asked for that fix.}
 
 {repeat per finding}
+
+## Launch proofs
+
+Copy the lines from `references/launch-proof.md`. Each line is `RUN` plus the result, `NOT RUN`, `NOT VERIFIED`, or `N/A` with a reason. Do not leave this section out. Do not use the word secure for the whole app.
 
 ## Not checked / out of scope
 

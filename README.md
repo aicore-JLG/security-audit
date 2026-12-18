@@ -8,7 +8,7 @@
 [![Codex](https://img.shields.io/badge/works%20with-OpenAI%20Codex-black)](https://developers.openai.com/codex/skills)
 [![OWASP](https://img.shields.io/badge/based%20on-OWASP%20Top%2010-red)](https://owasp.org/www-project-top-ten/)
 
-AI coding assistants are good at building an app that *works*. They're much worse at building one that's *safe*. This skill gives your AI agent a structured, OWASP-based security checklist and a step-by-step audit workflow. You get a prioritized findings report, with the fixes applied wherever they're safe and contained, before you ship.
+AI coding assistants are good at building an app that *works*. They're much worse at building one that's *safe*. This skill makes the agent write the security decisions before any code, check each feature against a card, and then audit the repo. If `spec/DECISIONS.md` is missing or you have not accepted it, the agent does not scan and does not fix. Launch mode is read-only unless you later name one finding and ask for that fix.
 
 ---
 
@@ -74,7 +74,7 @@ None of these are exotic. They're the same OWASP Top 10 categories behind most r
 ### 1. Clone it
 
 ```bash
-git clone https://github.com/umar418/vibe-coding-security-audit-skill.git
+git clone https://github.com/aicore-JLG/security-audit.git
 ```
 
 ### 2. Install it for your AI coding tool
@@ -83,28 +83,28 @@ git clone https://github.com/umar418/vibe-coding-security-audit-skill.git
 
 ```bash
 mkdir -p ~/.claude/skills
-ln -s "$(pwd)/vibe-coding-security-audit-skill" ~/.claude/skills/vibe-coding-security-audit-skill
+ln -s "$(pwd)/security-audit" ~/.claude/skills/vibe-coding-security-audit-skill
 ```
 
 **Claude Code**, for one project only:
 
 ```bash
 mkdir -p /path/to/your/project/.claude/skills
-ln -s "$(pwd)/vibe-coding-security-audit-skill" /path/to/your/project/.claude/skills/vibe-coding-security-audit-skill
+ln -s "$(pwd)/security-audit" /path/to/your/project/.claude/skills/vibe-coding-security-audit-skill
 ```
 
 **OpenAI Codex CLI**, for all your projects:
 
 ```bash
 mkdir -p ~/.agents/skills
-ln -s "$(pwd)/vibe-coding-security-audit-skill" ~/.agents/skills/vibe-coding-security-audit-skill
+ln -s "$(pwd)/security-audit" ~/.agents/skills/vibe-coding-security-audit-skill
 ```
 
 **OpenAI Codex CLI**, for one project only:
 
 ```bash
 mkdir -p /path/to/your/project/.agents/skills
-ln -s "$(pwd)/vibe-coding-security-audit-skill" /path/to/your/project/.agents/skills/vibe-coding-security-audit-skill
+ln -s "$(pwd)/security-audit" /path/to/your/project/.agents/skills/vibe-coding-security-audit-skill
 ```
 
 **Any other agent** (Cursor, Windsurf, Gemini CLI, Aider, etc.): if it supports the Agent Skills format, put the folder in its skills directory. If it doesn't, tell it to read `SKILL.md` and follow it, or paste `SKILL.md` and `references/checklist.md` into its instructions. Everything is plain Markdown, so no special feature is required.
@@ -113,7 +113,13 @@ ln -s "$(pwd)/vibe-coding-security-audit-skill" /path/to/your/project/.agents/sk
 
 ### 3. Run it
 
-Open your project in your AI coding tool and ask something like:
+Open your project in your AI coding tool. For a new build, start with:
+
+```
+Do not build yet. Run spec mode.
+```
+
+Accept `spec/DECISIONS.md` in a later message before you ask for code. For an app that already has an accepted decision file:
 
 ```
 Audit this app for security issues before I launch it.
@@ -121,7 +127,9 @@ Audit this app for security issues before I launch it.
 
 ## How to use it
 
-The skill triggers automatically when your request matches what it covers. Any of these work:
+If the app has no accepted `spec/DECISIONS.md`, every phrase below stays in spec mode. The agent writes that file and stops. After you accept it:
+
+Any of these start launch mode, which is read-only:
 
 - "Run a full security audit on this codebase."
 - "Is this app safe to launch? I built most of it with AI."
@@ -140,11 +148,13 @@ It's a fast grep-based triage that points at files worth reading closely. It's n
 
 ## How the audit works
 
+Spec mode comes first, and it writes `spec/DECISIONS.md` and stops. Checkout writes one accepted phase and leaves the card as `NOT RUN`. The steps below are launch mode, after you have accepted the decisions.
+
 1. **Identify the stack.** Framework, database or auth provider, and hosting decide where each issue usually lives ([stack notes](references/stack-notes.md)).
 2. **Run the quick scan.** A grep sweep surfaces candidate locations across the categories.
 3. **Work through the full checklist.** The agent goes through all 19 categories and reads the actual request handlers. That matters most for authorization bugs, which no pattern-matcher can find.
 4. **Rate each finding** Critical, High, Medium or Low, based on what the affected data or action actually is.
-5. **Fix or flag.** Contained fixes (a missing header, a string-built query, a missing ownership check, RLS turned off) get applied. Anything that needs a product decision gets flagged with a recommended direction.
+5. **Report, and do not widen access.** Launch mode lists findings with a file and a line. It does not edit the app unless you name one finding and ask for that fix. It does not turn row policies off, grant every table to `anon`, or move a secret into the browser to make a query work. Product decisions that are still blank get flagged.
 6. **Write the report**, using the [report template](references/report-template.md). It includes an explicit list of what was *not* covered.
 
 ## Example output
@@ -158,7 +168,7 @@ It's a fast grep-based triage that points at files worth reading closely. It's n
   `GET /api/invoices/123` returns another customer's invoice, including their address and amount.
 - **Impact:** Every customer's billing data is readable by any signed-in account.
 - **Fix:** Scope the lookup to the caller: `where: { id, userId: session.user.id }`, and return 404 when nothing matches.
-- **Status:** Fixed in this session
+- **Status:** Flagged for you to fix
 ```
 
 See [examples/sample-report.md](examples/sample-report.md) for a complete example report.
@@ -168,7 +178,9 @@ See [examples/sample-report.md](examples/sample-report.md) for a complete exampl
 The checklist works for any web stack. These stacks also get specific guidance in [references/stack-notes.md](references/stack-notes.md):
 
 - **Next.js / Vercel**: `NEXT_PUBLIC_` secret leaks, Server Actions as public endpoints, middleware matcher gaps, source maps
-- **Supabase**: Row Level Security, service-role key exposure, public storage buckets
+- **Supabase**: Row Level Security, grants, views, service-role and `sb_secret_` keys, storage, realtime
+- **Doppler**: decisions in `references/secure-defaults.md`. The agent cannot see your Doppler dashboard unless you paste it
+- **Clerk, Auth.js, Kinde**: not covered. The agent is told to stop
 - **Firebase**: permissive Firestore, Realtime Database and Storage rules, HTTP Cloud Functions
 - **Node.js / Express**: Helmet, CORS, rate limiting, CSRF middleware, ORM raw-query escape hatches
 - **WordPress / PHP**: default admin credentials, outdated plugins, PHP execution in uploads
@@ -186,10 +198,15 @@ The checklist works for any web stack. These stacks also get specific guidance i
 
 ```
 vibe-coding-security-audit-skill/
-├── SKILL.md                    The skill: when it triggers and the audit workflow
+├── SKILL.md                    Mode picker: spec, checkout, launch
 ├── references/
-│   ├── checklist.md            The full 19-category checklist (why / how to check / how to fix)
-│   ├── stack-notes.md          Stack-specific guidance (Next.js, Supabase, Firebase, Express, WordPress)
+│   ├── secure-defaults.md      Decisions and bans. One copy
+│   ├── spec-kit.md             Questions for spec/DECISIONS.md
+│   ├── checkout-card.md        Per-feature card. Boxes stay NOT RUN
+│   ├── launch-proof.md         Live checks the code checklist cannot do
+│   ├── for-students.md         What the spec covers. Students read this, the agent does not
+│   ├── checklist.md            The 19-category code checklist
+│   ├── stack-notes.md          Where each check lives per stack
 │   └── report-template.md      Format of the final findings report
 ├── scripts/
 │   └── quick_scan.sh           Grep-based first-pass scanner
@@ -212,7 +229,7 @@ vibe-coding-security-audit-skill/
 No. That's the point. Findings explain what's wrong, what an attacker could do, and exactly how to fix it, in plain language.
 
 **Will it change my code without asking?**
-It applies small, contained fixes and reports each one. For larger or product-level changes (choosing an MFA provider, changing infrastructure) it flags the issue and recommends a direction instead. You can also tell it "report only, don't change anything."
+Spec mode and launch mode do not. Checkout mode writes the one phase you named after you accepted `spec/DECISIONS.md`. A fix during launch happens only when you name one finding and ask for that fix.
 
 **Does it work if my app wasn't vibe coded?**
 Yes. The checklist is ordinary web application security. It's just written with the gaps AI-built apps tend to have in mind.

@@ -1,5 +1,7 @@
 # The full checklist
 
+If a fix below disagrees with `references/secure-defaults.md` section Forbidden, Forbidden wins. Do not rotate or revoke a production key yourself. Name it and stop so the student can revoke it. Do not widen row access to make a query work.
+
 Organized by category. For every item: **why it matters**, **how to check it in this codebase**, and **how to fix it**. Severity tags: 🔴 Critical, 🟠 High, 🟡 Medium, 🔵 Low/hygiene.
 
 Grep patterns below are starting points, not proof of safety or danger — a hit needs a human read of the surrounding code, and a miss doesn't clear the item (string-built queries, custom auth, etc. can dodge any single pattern).
@@ -100,7 +102,7 @@ Grep patterns below are starting points, not proof of safety or danger — a hit
 ### 7.3 No secrets in source control
 - **Why:** a secret committed once is compromised forever (git history persists even after deletion).
 - **Check:** `.env*` in `.gitignore`? Run a secret scanner (gitleaks/truffleHog) over the full git history, not just HEAD.
-- **Fix:** if something leaked, rotate it immediately — removing it from history is not enough since it may already be scraped/cached. Add a pre-commit secret-scanning hook and a CI step.
+- **Fix:** tell the student the key is leaked and must be rotated. Removing it from history is not enough, because it may already have been copied. Do not rotate the production key yourself. Add a pre-commit secret-scanning hook and a CI step.
 
 ### 7.4 Password hashing 🔴
 - **Why:** fast general-purpose hashes (MD5, SHA-1, even unsalted SHA-256) are crackable at billions of guesses/second on commodity GPUs.
@@ -109,7 +111,7 @@ Grep patterns below are starting points, not proof of safety or danger — a hit
 
 ### 7.5 Multi-factor authentication 🟡
 - **Why:** a leaked/guessed password shouldn't be the only thing standing between an attacker and the account, especially for admin/privileged accounts.
-- **Check:** is MFA (TOTP, WebAuthn, or at least email/SMS OTP) available, and required for admin or financial accounts?
+- **Check:** is MFA required for admin or financial accounts, using TOTP or WebAuthn? SMS as the only factor on those accounts is a finding. SMS may exist for other users.
 - **Fix:** offer TOTP/WebAuthn via a vetted library or auth provider (don't roll your own crypto); require it for privileged roles at minimum.
 
 ---
@@ -131,6 +133,11 @@ Grep patterns below are starting points, not proof of safety or danger — a hit
 - **Check:** is there an idle/absolute timeout? Does the session ID rotate on login and on privilege change? Does logout actually invalidate the token server-side (for JWTs: a revocation/blacklist or short expiry + refresh rotation — a stateless JWT can't be "logged out" otherwise)?
 - **Fix:** reasonable expiry, rotate on login, server-side invalidation path for logout/compromise.
 
+### 8.4 Do not authorize from a decoded client session 🔴
+- **Why:** some helpers read the cookie and trust it. A caller can present a session the server never checked with the auth provider.
+- **Check:** any Supabase `getSession()` that allows a read or write. `getClaims()` may back a protected read. `getUser()` belongs in the handler for a protected write or a revocation check. If the app uses Clerk, Auth.js, or Kinde, stop. Do not map these helpers onto that provider.
+- **Fix:** call the provider's server check inside the handler. Do not cache the authenticated response for a second user.
+
 ---
 
 ## 9. Authorization enforced server-side 🔴
@@ -145,13 +152,38 @@ Grep patterns below are starting points, not proof of safety or danger — a hit
 
 ### 10.1 Row Level Security (RLS) 🔴
 - **Why:** if the database itself (Postgres/Supabase) is reachable with a shared/anon key, app-layer checks aren't enough — RLS is the last line of defense that holds even if application code has a bug.
-- **Check:** for Supabase/Postgres with a public anon key or direct client access: is RLS **enabled** on every table reachable that way, with policies that actually scope rows to `auth.uid()` or the equivalent, not just `USING (true)`? A table with RLS enabled but no real policy, or a permissive policy, is as good as no RLS.
+- **Check:** for Supabase/Postgres, is RLS **enabled** on every private table, with policies that compare `auth.uid()` to the owner column? `USING (true)`, and any policy that is true for every signed-in user (`auth.uid() IS NOT NULL`, `auth.role() = 'authenticated'`, including when that test is OR-ed with an owner check), is as good as no RLS. This applies whether or not the browser holds the anon key.
 - **Fix:** `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` plus per-operation policies (select/insert/update/delete) scoped to the owning user/tenant. Test by querying as the anon/authenticated role, not just the service role.
 
 ### 10.2 Least-privilege DB credentials 🟡
 - **Why:** an app that only reads/writes its own tables shouldn't hold a superuser/service-role key that can read everything or alter schema.
 - **Check:** does the backend use a role scoped to what it needs? Is the Supabase/service-role key (which bypasses RLS) only ever used server-side, never shipped to the client?
 - **Fix:** per-service DB roles with minimal grants; service-role / admin keys stay server-side only.
+
+### 10.3 Grants are not row policies 🔴
+- **Why:** a grant lets `anon` or `authenticated` reach a table. The row policy decides which rows. Tables created before 30 October 2026 may still be granted to `anon`. A permission error (`42501`) is not a reason to grant every table to `anon`.
+- **Check:** grants to `anon` on private tables, `GRANT ALL`, and policies that only test that someone is signed in.
+- **Fix:** grant the operations the role needs, then add owner-scoped policies. The bans in `references/secure-defaults.md` name the SQL that is never the fix.
+
+### 10.4 Views 🟠
+- **Why:** a view runs as its owner by default and skips row policies on the tables under it.
+- **Check:** views in an exposed schema without `security_invoker`.
+- **Fix:** set `security_invoker` on those views, or revoke access.
+
+### 10.5 Roles in user-writable metadata 🔴
+- **Why:** in Supabase the signed-in user can update `user_metadata`. A policy or a UI check on `user_metadata.role` is self-promotion.
+- **Check:** policies, server code, and claims that read the role from `user_metadata` or from public metadata.
+- **Fix:** store the role in a column the user cannot update, or in app metadata that only the server can write.
+
+### 10.6 Storage 🔴
+- **Why:** a public URL ignores row policies. A policy that only matches the bucket name lists every file. A signed URL is a bearer token until it expires.
+- **Check:** public buckets holding user files, storage policies with no owner check, HTML or SVG served from the app origin.
+- **Fix:** private bucket, owner check, short-lived signed URL. The bans in `references/secure-defaults.md` apply.
+
+### 10.7 Realtime 🟠
+- **Why:** a public channel delivers rows the subscriber should not see. Delete events can still reveal the row when row policies would hide a select.
+- **Check:** subscriptions on private tables without a private channel, and delete subscriptions on tables with sensitive columns.
+- **Fix:** private channels only. Do not subscribe to deletes on those tables.
 
 ---
 
@@ -240,7 +272,7 @@ These matter even if no *human* built the app with AI — they matter whenever t
 - **Provider keys server-side only:** never ship an OpenAI/Anthropic/etc. API key to the client; proxy every model call through your backend (this is §7.2 applied to LLM keys specifically).
 - **Cost/abuse rate limiting:** an unauthenticated or cheaply-authenticated endpoint that calls a metered model is a billing-drain DoS vector — rate-limit and cap per-user spend, not just per-IP request count.
 - **Treat model output as untrusted input:** if the model's output is rendered as HTML, used to build a URL/file path, or executed, it needs the same escaping/validation as any other untrusted input — a prompt-injected response can produce XSS payloads or SSRF targets just as easily as a human attacker's input can.
-- **Prompt injection from user content:** if user-supplied text (uploaded docs, scraped pages, emails) is concatenated into a prompt alongside system instructions or tool definitions, an attacker can embed instructions that hijack the model's behavior (for example, text telling the model to drop its original instructions and send private data to the attacker). Keep untrusted content clearly delimited from instructions, and don't give the model tools/actions it doesn't need for the task at hand.
+- **Prompt injection from user content:** if user-supplied text (uploaded docs, scraped pages, emails) is concatenated into a prompt alongside system instructions or tool definitions, an attacker can embed instructions that hijack the model's behavior (for example, text telling the model to drop its original instructions and send private data to the attacker). Keep untrusted content clearly delimited from instructions. Tools the model can call are read-only and named. Send, delete, refund, and spend are server routes a person calls, not model tools. The full rule is in `references/secure-defaults.md`.
 - **Don't leak secrets into prompts:** avoid putting API keys, internal URLs, or other users' private data into a prompt sent to a third-party model unless that provider's data-handling terms are actually acceptable for that data.
 
 ---

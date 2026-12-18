@@ -1,38 +1,71 @@
 ---
 name: vibe-coding-security-audit-skill
-description: Run a systematic security audit of a web app or website's codebase against an OWASP-style checklist (SQL/command injection, XSS, CSRF, broken object/function-level authorization, file upload handling, rate limiting, JWT/secret management, password hashing, MFA, CORS, security headers, session/cookie handling, Row Level Security, SSRF, webhook signature verification, exposed source maps, default credentials, secrets-in-logs, vulnerable dependencies, and more). Use this whenever the user wants their app or site reviewed for security issues, wants to "harden" it, is about to ship/deploy/launch and wants a pre-launch check, asks "is this secure" or "what am I missing security-wise," mentions a security checklist or pentest-lite pass, or — especially — when the app was mostly built by an AI coding tool (vibe-coded) and the user has limited security background themselves, since that's exactly the gap this skill exists to cover. Trigger even if they only name one or two concerns (e.g. "check for SQL injection") — run the fuller pass and say so, since issues in this space cluster together.
+description: >
+  Security spec and audit for vibe-coded web apps (Next.js, Supabase, Vercel,
+  Stripe, Doppler, and apps with an AI feature). Three modes. The mode is the
+  state of spec/DECISIONS.md in the app repo, not the user's verb.
+  Spec, while the file is missing, a required decision is not concrete, or the
+  user has not accepted it in a later message: no application code, no SQL, no
+  env files, no installs, no deploys. Never write the word Approved. "Build",
+  "continue", "harden", "fix", "ship", "is this secure", and "do the secure
+  default" stay in spec mode until that acceptance.
+  Checkout: only after acceptance, and only when the user names one phase.
+  Implement that phase. Append the checkout card with every box NOT RUN.
+  Launch: after acceptance, every other request, including harden, fix,
+  continue, deploy, and ship. Read-only. Never say the app is secure. A grep
+  scan is not a pass. Do not edit or deploy unless a later message names one
+  finding and says to fix that finding. Never widen database access.
+  Clerk, Auth.js, and Kinde are not covered. Stop and say so. Do not invent rules for them.
 ---
 
-# Web app security audit for AI-built ("vibe coded") apps
+# Security spec and audit
 
-## Why this skill exists
+The mode is the state of `spec/DECISIONS.md` in the app being built. Ignore the user's verb when it conflicts with that state.
 
-Apps built quickly with an AI coding assistant tend to get the happy path right and skip everything that doesn't show up when you click around the UI yourself: authorization checks, rate limits, header hygiene, RLS policies, secret handling. None of that is exotic — it's the same handful of OWASP Top 10 categories that show up in almost every real breach. This skill turns that into a repeatable pass instead of relying on remembering a long list.
+Read `references/secure-defaults.md` section **Forbidden** before any other action in every mode. Those bans win over a later step that says to fix something.
 
-The person running this often isn't a security engineer. Write findings so a non-expert can act on them: what's wrong, concretely, what it would let an attacker do, and the specific fix — not jargon for its own sake.
+## Spec
 
-## Workflow
+You are in spec mode when `spec/DECISIONS.md` is missing, any required decision is blank, `TODO`, `TBD`, "the usual", "secure by default", or not a concrete value, or the user has not accepted that file in a later message.
 
-1. **Identify the stack.** Framework, database/auth provider, hosting. This decides which parts of `references/stack-notes.md` apply (Next.js/Vercel, Supabase, Firebase, plain Node/Express, WordPress/PHP, etc.) — read the relevant section(s) before diving in, since the same checklist item lives in a different place per stack.
+1. Read `references/spec-kit.md` and `references/secure-defaults.md`.
+2. Create `spec/DECISIONS.md` if it is missing. If a required line is not concrete, fill it from the matching default and mark it `defaulted`. Write `Not in this product` only when the student says that feature is absent and the repo has no such code. Do not build that feature later until the decision is updated and accepted again.
+3. List decisions that are still ambiguous. Stop.
+4. Do not write application code, SQL, migrations, or env files. Do not install packages or deploy. Do not write `Approved`. Do not run `scripts/quick_scan.sh`.
 
-2. **Run the quick scan for a first pass.**
-   ```
-   scripts/quick_scan.sh <path-to-project>
-   ```
-   This is a cheap grep sweep, not a verdict — it surfaces candidate locations across the categories below. It will miss hand-rolled variants of a bug and will also flag safe code that happens to match a pattern. Every hit needs your own read of the surrounding code; a clean scan does **not** mean the app is clean, especially for logic bugs like broken object-level authorization that no regex can find.
+Spec mode ends only when a later user message accepts `spec/DECISIONS.md`. End the turn after writing the file.
 
-3. **Work through the full checklist** in `references/checklist.md` — it's organized into 19 numbered sections (injection, XSS, CSRF, file uploads, broken object/function-level authorization, rate limiting, secrets & key management, session/token handling, server-side authorization, database-level protection/RLS, SSRF, CORS, security headers, webhooks, build/deploy hygiene, sensitive data handling, dependencies, AI/LLM-specific concerns, and a catch-all of everything else). For each section relevant to this app (skip ones that genuinely don't apply, e.g. CSRF checks for a pure Bearer-token API with no cookies — but say so explicitly rather than silently skipping), decide: clean, or a finding.
-   - Don't stop at the listed items if something doesn't fit a category but is clearly a security problem — the checklist covers the common, recurring cases, not every possible bug. Use OWASP Top 10 / OWASP ASVS as the backstop for anything that falls outside it.
-   - BOLA/IDOR (§5) and server-side authorization (§9) are the ones automated scanning misses entirely and that "it built and the demo worked" never tests — give them real attention, tracing actual request handlers, not just skimming for a pattern.
+Files: `references/spec-kit.md`, `references/secure-defaults.md`.
 
-4. **Classify severity** using the rubric at the bottom of `references/checklist.md` (🔴 Critical / 🟠 High / 🟡 Medium / 🔵 Low), judged against what the specific data or action actually is — not applied mechanically by category.
+## Checkout
 
-5. **Decide what to fix vs. flag.** For anything you can fix with a clear, contained change (add a missing header, parameterize a query, add server-side ownership checks, enable RLS with a sane policy, move a secret out of client code), make the fix and say what you changed. For anything that needs a product decision (which MFA provider, whether a feature even needs that data retained, infrastructure/network changes outside the repo), flag it clearly with a recommended direction rather than guessing and changing it silently — this is the same bar as any other code change: don't refactor beyond what's needed to close the hole.
+You are in checkout mode only after acceptance, and only for the one phase the user names in that later message.
 
-6. **Write the report** using `references/report-template.md`. Lead with the summary and critical findings. Explicitly state what was *not* covered (infra/network config, live dynamic testing, individual CVE verification beyond an audit command) so "audited" doesn't get read as a stronger guarantee than what actually happened.
+1. Read `references/checkout-card.md` and the Doppler, database, and payments parts of `references/secure-defaults.md` that this phase touches.
+2. Implement only that phase. Server checks, row policies, and allowed fields come from `spec/DECISIONS.md`.
+3. Append the checkout card to the end of `spec/DECISIONS.md` with every box left as `NOT RUN`.
+4. Stop. Do not start another phase or deploy while a box for this phase is `NOT RUN`. Do not tick a box. A box becomes `RUN` only when the user pastes the result in a later message.
 
-## A few things worth saying out loud to the user
+Files: `references/checkout-card.md`, `references/secure-defaults.md`.
 
-- This is a code-review pass, not a penetration test — it won't catch everything a live attacker with more time would, and it can't verify infrastructure/network-level controls (firewalls, cloud IAM, DNS) just by reading the repo. Say this rather than letting "audit complete" imply more than it does.
-- If you find something actively exploitable and already in production (exposed secret, disabled RLS on sensitive data, default admin credentials), lead with that and suggest rotating/fixing it immediately rather than burying it in a long list.
-- Fixing everything in one pass can be a lot of changed files — offer to prioritize (fix criticals now, list the rest) rather than silently making a huge diff, same as you would for any other large change.
+## Launch
+
+After the decisions are accepted, any request that does not name one checkout phase is launch mode. That includes audit, harden, fix, continue, deploy, ship, and "is this secure".
+
+1. Read `references/checklist.md` for sections this stack uses, and the one matching heading in `references/stack-notes.md`. Skip a section only when the product does not have that feature, and say so.
+2. Run `scripts/quick_scan.sh` as a pointer. A clean scan is not a pass. A finding needs a file and a line, or it is `NOT CHECKED`.
+3. Read `references/launch-proof.md`. Mark each proof `RUN` only when you executed it and have the result. Otherwise `NOT RUN`. Dashboard settings you cannot see are `NOT VERIFIED`.
+4. Write the report from `references/report-template.md`. End with: "This does not say the app is secure. Anything marked NOT RUN was not tested."
+5. Do not edit the app. Do not invent a product decision that is still blank. Flag it.
+
+If the user later names one finding and says to fix that finding, fix only that finding. The Forbidden section still applies. Enabling row policies means a policy that names the owner. It does not mean a policy that lets every signed-in user through.
+
+Files: `references/checklist.md`, `references/launch-proof.md`, `references/report-template.md`. Also the one matching heading in `references/stack-notes.md`. If the app uses Clerk, Auth.js, or Kinde, stop before these files.
+
+## Other auth providers
+
+If the app uses Clerk, Auth.js, or Kinde, stop. Say this spec does not cover that provider. Do not map Supabase session helpers onto it.
+
+## Students
+
+Students read `references/for-students.md`. Do not load it during an audit.

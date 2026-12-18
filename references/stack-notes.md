@@ -12,11 +12,20 @@ Quick pointers for where each checklist item tends to live in the stacks "vibe c
 
 ## Supabase
 
-- **RLS is the big one.** Any table reachable with the `anon` or `authenticated` key needs RLS enabled with real policies — check this before anything else in a Supabase app. Open Table Editor → each table → confirm RLS is "Enabled" with policies, or query `pg_tables`/`pg_policies` directly.
-- **Service role key** (`SUPABASE_SERVICE_ROLE_KEY`) bypasses RLS entirely — it must never reach client code or a public env var prefix. It belongs only in server-side code (Edge Functions, API routes, server actions).
-- **Storage buckets:** confirm bucket policies match intent — a bucket created "public" during prototyping often stays public after the app goes live. Check Storage policies the same way as table RLS.
-- **Realtime/Postgres changes:** subscriptions respect RLS, but double-check broadcast/presence channels aren't leaking data to users who shouldn't see it.
-- **Auth:** Supabase Auth handles password hashing/JWT signing for you — don't re-implement; just make sure custom claims/role checks in RLS policies and server code agree with each other.
+- **RLS is the big one.** Any table reachable with the `anon` or `authenticated` key needs RLS enabled with real policies. Check this before anything else in a Supabase app. Open Table Editor, each table, and confirm RLS is enabled with policies, or query `pg_tables` and `pg_policies` directly. Then apply checklist §10.3 through §10.7. The SQL that is never a fix lives in `references/secure-defaults.md`.
+- **Service role key** (`SUPABASE_SERVICE_ROLE_KEY`, and newer `sb_secret_` keys) bypasses RLS. It never appears in client code, middleware, or a handler a user can call. Creating a new key does not disable the old service-role JWT. Both stay out of those places.
+- **Session checks.** `getSession()` is not an authorization check. See checklist §8.4.
+- **Storage buckets:** a bucket left public during prototyping often stays public. A public URL ignores row policies.
+- **Realtime:** use private channels. Do not subscribe to deletes on tables with private columns.
+- **Auth:** Supabase Auth hashes passwords and signs JWTs. Do not re-implement that. Role checks in policies and in server code have to read the same server-controlled field.
+
+## Doppler
+
+When the app uses Doppler, or a sync from Doppler into Vercel, the decisions and the bans are in `references/secure-defaults.md` under Doppler and environments. Do not copy them here. Repo-visible proofs are in `references/launch-proof.md`. Dashboard settings the agent cannot see stay `NOT VERIFIED`.
+
+## Clerk, Auth.js, Kinde
+
+This skill does not cover them. Stop. Do not reuse the Supabase function names or `user_metadata` rules as if they applied.
 
 ## Firebase
 
