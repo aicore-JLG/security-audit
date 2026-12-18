@@ -1,4 +1,6 @@
-# Launch proofs
+# Audit proofs
+
+Use these on every security audit, at any point in the build. A feature that is not in the repo is `N/A` with that reason. That is not a pass for a different feature.
 
 These are the checks `references/checklist.md` cannot finish by reading code. Mark each `RUN` with the result, `NOT RUN`, `NOT VERIFIED` (the setting is outside the repo and nobody pasted it), or `N/A` with the reason.
 
@@ -10,7 +12,7 @@ Do not say the app is secure. A `RUN` on one line does not cover another line.
 2. As User B, change User A's id on read, update, delete, export, and download. All fail, and A's row is unchanged.
 3. As User B, repeat that against the Data API with the anon key, not only through the app UI.
 4. A member token cannot do an owner action. A removed member's next request fails.
-5. Supabase only. A signed-in user updates their own `user_metadata`. Role, plan, and credits stay the same. If the auth provider is not Supabase, stop. This spec does not cover Clerk, Auth.js, or Kinde.
+5. Supabase only. A signed-in user updates their own `user_metadata`. Role, plan, and credits stay the same. If the auth provider is not Supabase, mark this line `N/A` and continue the audit. Stop the whole audit only when the provider is Clerk, Auth.js, or Kinde.
 6. Password reset and magic-link redirects reject `localhost`, `**`, and a `*.vercel.app` wildcard in the production allowlist. `NOT VERIFIED` if the dashboard was not pasted.
 
 ## Database and files

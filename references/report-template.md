@@ -30,7 +30,7 @@ Ordered by severity, most urgent first. One entry per finding — don't bundle u
 
 {repeat per finding}
 
-## Launch proofs
+## Proofs
 
 Copy the lines from `references/launch-proof.md`. Each line is `RUN` plus the result, `NOT RUN`, `NOT VERIFIED`, or `N/A` with a reason. Do not leave this section out. Do not use the word secure for the whole app.
 

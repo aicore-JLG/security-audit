@@ -93,7 +93,7 @@ The app has two critical issues that should be fixed before any real customer da
 - **Fix:** Set it to `false`. Upload maps privately to your error tracker if you need readable stack traces.
 - **Status:** Flagged for you to fix
 
-## Launch proofs
+## Proofs
 
 This example did not run the live proofs. That is unfinished, not a pass.
 

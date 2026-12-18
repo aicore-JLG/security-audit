@@ -6,7 +6,13 @@ Read this once. Your agent reads `SKILL.md`, not this page.
 
 A spec, then a build, then a proof. The agent does not get to decide who owns a record, who can change a role, or what a paid user gets. Those lines live in `spec/DECISIONS.md` in your app. You accept that file in a later message. Until you do, the agent is not allowed to write code.
 
-Start with: "Do not build yet. Run spec mode."
+Before the agent writes a new feature, start with: "Do not build yet. Run spec mode."
+
+## When to run the audit
+
+Any point in the build. A new repo, a half-built app, or the day you ship. Say: "Run a security audit. Do not change code."
+
+A missing decision file does not stop the audit. The report lists those unset decisions. A feature you have not built yet is N/A, which is not a pass.
 
 ## What this spec covers
 
@@ -23,7 +29,7 @@ Start with: "Do not build yet. Run spec mode."
 11. Logs and kill switches. No secrets in logs. A way to turn off signup, email, uploads, and AI.
 12. Harmful notes you named. Encryption or not storing the field, an export canary, and the backup lag. Data about minors, health records, identity documents, or precise location stops the build until a specialist reviews it.
 
-The code review behind launch mode still walks the 19-section checklist: injection, XSS, CSRF, uploads, broken object access, rate limits, secrets, sessions, server authorization, the database, SSRF, CORS, headers, webhooks, deploy settings, sensitive data, dependencies, AI output, and the smaller items in section 19.
+The audit walks the 19-section checklist: injection, XSS, CSRF, uploads, broken object access, rate limits, secrets, sessions, server authorization, the database, SSRF, CORS, headers, webhooks, deploy settings, sensitive data, dependencies, AI output, and the smaller items in section 19.
 
 ## What it does not cover
 

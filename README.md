@@ -8,7 +8,7 @@
 [![Codex](https://img.shields.io/badge/works%20with-OpenAI%20Codex-black)](https://developers.openai.com/codex/skills)
 [![OWASP](https://img.shields.io/badge/based%20on-OWASP%20Top%2010-red)](https://owasp.org/www-project-top-ten/)
 
-AI coding assistants are good at building an app that *works*. They're much worse at building one that's *safe*. This skill makes the agent write the security decisions before any code, check each feature against a card, and then audit the repo. If `spec/DECISIONS.md` is missing or you have not accepted it, the agent does not scan and does not fix. Launch mode is read-only unless you later name one finding and ask for that fix.
+AI coding assistants are good at building an app that *works*. They're much worse at building one that's *safe*. Ask this skill for a security audit at any point in the build: a new repo, a half-built app, or the day you ship. The audit is read-only. If you ask it to build and `spec/DECISIONS.md` is missing or you have not accepted it, it writes that file and does not write code. A fix happens only when you later name one finding.
 
 ---
 
@@ -113,23 +113,23 @@ ln -s "$(pwd)/security-audit" /path/to/your/project/.agents/skills/vibe-coding-s
 
 ### 3. Run it
 
-Open your project in your AI coding tool. For a new build, start with:
+Open your project in your AI coding tool. At any point in the build, say:
+
+```
+Run a security audit. Do not change code.
+```
+
+That works on a new repo, a half-built app, or a finished one. A missing `spec/DECISIONS.md` does not stop the audit. Before you ask the agent to build a feature, start with:
 
 ```
 Do not build yet. Run spec mode.
 ```
 
-Accept `spec/DECISIONS.md` in a later message before you ask for code. For an app that already has an accepted decision file:
-
-```
-Audit this app for security issues before I launch it.
-```
+Accept `spec/DECISIONS.md` in a later message before you ask for code.
 
 ## How to use it
 
-If the app has no accepted `spec/DECISIONS.md`, every phrase below stays in spec mode. The agent writes that file and stops. After you accept it:
-
-Any of these start launch mode, which is read-only:
+Any of these start the audit, which is read-only:
 
 - "Run a full security audit on this codebase."
 - "Is this app safe to launch? I built most of it with AI."
@@ -148,13 +148,13 @@ It's a fast grep-based triage that points at files worth reading closely. It's n
 
 ## How the audit works
 
-Spec mode comes first, and it writes `spec/DECISIONS.md` and stops. Checkout writes one accepted phase and leaves the card as `NOT RUN`. The steps below are launch mode, after you have accepted the decisions.
+The audit runs whenever you ask for it. It does not wait for `spec/DECISIONS.md`. Checkout writes one accepted phase and leaves the card as `NOT RUN`. The steps below are the audit.
 
 1. **Identify the stack.** Framework, database or auth provider, and hosting decide where each issue usually lives ([stack notes](references/stack-notes.md)).
 2. **Run the quick scan.** A grep sweep surfaces candidate locations across the categories.
 3. **Work through the full checklist.** The agent goes through all 19 categories and reads the actual request handlers. That matters most for authorization bugs, which no pattern-matcher can find.
 4. **Rate each finding** Critical, High, Medium or Low, based on what the affected data or action actually is.
-5. **Report, and do not widen access.** Launch mode lists findings with a file and a line. It does not edit the app unless you name one finding and ask for that fix. It does not turn row policies off, grant every table to `anon`, or move a secret into the browser to make a query work. Product decisions that are still blank get flagged.
+5. **Report, and do not widen access.** The audit lists findings with a file and a line. It does not edit the app in that same turn, even if you also name a finding. A fix happens only in a later message that names one finding. It does not turn row policies off, grant every table to `anon`, or move a secret into the browser to make a query work. Product decisions that are still blank get flagged.
 6. **Write the report**, using the [report template](references/report-template.md). It includes an explicit list of what was *not* covered.
 
 ## Example output
@@ -203,7 +203,7 @@ vibe-coding-security-audit-skill/
 │   ├── secure-defaults.md      Decisions and bans. One copy
 │   ├── spec-kit.md             Questions for spec/DECISIONS.md
 │   ├── checkout-card.md        Per-feature card. Boxes stay NOT RUN
-│   ├── launch-proof.md         Live checks the code checklist cannot do
+│   ├── launch-proof.md         Proofs for an audit at any point in the build
 │   ├── for-students.md         What the spec covers. Students read this, the agent does not
 │   ├── checklist.md            The 19-category code checklist
 │   ├── stack-notes.md          Where each check lives per stack
@@ -229,7 +229,7 @@ vibe-coding-security-audit-skill/
 No. That's the point. Findings explain what's wrong, what an attacker could do, and exactly how to fix it, in plain language.
 
 **Will it change my code without asking?**
-Spec mode and launch mode do not. Checkout mode writes the one phase you named after you accepted `spec/DECISIONS.md`. A fix during launch happens only when you name one finding and ask for that fix.
+The audit does not. Spec mode does not. Checkout mode writes the one phase you asked it to implement after you accepted `spec/DECISIONS.md`. A fix happens only in a later message that names one finding.
 
 **Does it work if my app wasn't vibe coded?**
 Yes. The checklist is ordinary web application security. It's just written with the gaps AI-built apps tend to have in mind.
